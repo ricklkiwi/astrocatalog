@@ -66,6 +66,15 @@ export const frames = sqliteTable(
     hfr: real('hfr'),
     starCount: integer('star_count'),
     sessionId: text('session_id').references(() => sessions.id),
+    /**
+     * User-applied merge/split lock (P1-17, DD-006): when `true`,
+     * `detectSessions()` never reassigns this frame's `sessionId` on a
+     * rescan, regardless of what the astronomical-day/gap/equipment rules
+     * would independently compute.
+     */
+    sessionAssignmentLocked: integer('session_assignment_locked', { mode: 'boolean' })
+      .notNull()
+      .default(false),
     /** Full raw header dump for forward-compat (DD-003 / DD-004). */
     headersJson: text('headers_json').notNull(),
   },
@@ -75,6 +84,9 @@ export const frames = sqliteTable(
     index('frames_target_filter_type_idx').on(t.targetId, t.filterId, t.frameType),
     index('frames_session_id_idx').on(t.sessionId),
     index('frames_date_obs_utc_idx').on(t.dateObsUtc),
+    // P1-18: merge repointing (EquipmentProfilesRepository.merge) and the
+    // usage-hours rollup both filter frames by equipment_profile_id.
+    index('frames_equipment_profile_id_idx').on(t.equipmentProfileId),
     check(
       'frames_frame_type_check',
       sql`${t.frameType} IN ('light', 'dark', 'flat', 'bias', 'darkflat', 'unknown')`,
